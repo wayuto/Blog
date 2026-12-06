@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HPV 与免疫 · VR 生物教学</title>
+  <style>
+    :root {
+      --accent: #35c3d6;
+      --accent2: #67e8f9;
+      --panel: rgba(10, 22, 30, .82);
+      --border: rgba(103, 232, 249, .25);
+      --text: #e8f4f6;
+      --muted: #9fbec6;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #020a0e; color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+
+    #app { position: fixed; inset: 0; cursor: grab; }
+    #app.dragging { cursor: grabbing; }
+
+    /* ---------- 顶栏 ---------- */
+    #topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center;
+      gap: 18px; padding: 10px 18px; background: linear-gradient(180deg, rgba(2,10,14,.85), rgba(2,10,14,0));
+      pointer-events: none; }
+    #topbar .brand { font-weight: 700; letter-spacing: 1px; font-size: 15px; color: var(--accent2);
+      text-shadow: 0 0 12px rgba(103,232,249,.5); pointer-events: auto; }
+    #tabs { display: flex; gap: 8px; pointer-events: auto; margin-left: 6px; flex-wrap: wrap; }
+    #tabs button { background: rgba(10,25,32,.75); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 16px; font-size: 13px; cursor: pointer; transition: all .2s; backdrop-filter: blur(6px); }
+    #tabs button:hover { color: #fff; border-color: var(--accent); }
+    #tabs button.active { color: #032027; background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent; font-weight: 600; box-shadow: 0 0 14px rgba(53,195,214,.45); }
+
+    /* ---------- 热点 ---------- */
+    #hotspot-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+    .hotspot { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none; }
+    .hotspot .ring { width: 22px; height: 22px; border-radius: 50%; background: rgba(53,195,214,.35);
+      border: 2px solid var(--accent2); box-shadow: 0 0 14px rgba(103,232,249,.8); position: relative; transition: transform .2s; }
+    .hotspot .ring::after { content: ""; position: absolute; inset: -10px; border-radius: 50%;
+      border: 1px solid rgba(103,232,249,.5); animation: pulse 2.2s ease-out infinite; }
+    @keyframes pulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+    .hotspot.big .ring { width: 30px; height: 30px; }
+    .hotspot:hover .ring { transform: scale(1.25); }
+    .hotspot .label { font-size: 12px; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+      background: rgba(5,18,24,.85); border: 1px solid var(--border); color: #d9f6fa; }
+    .hotspot.hidden { display: none; }
+
+    /* ---------- 提示 ---------- */
+    #hint { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 25;
+      font-size: 12.5px; color: var(--muted); background: rgba(5,18,24,.7); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 999px; backdrop-filter: blur(6px); pointer-events: none;
+      transition: opacity .6s; white-space: nowrap; }
+
+    /* ---------- AR HUD ---------- */
+    #ar-hud { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 40;
+      display: none; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    #ar-hud.show { display: flex; }
+    #ar-hud button { background: rgba(10,25,32,.85); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 16px; font-size: 13.5px; cursor: pointer; backdrop-filter: blur(8px);
+      transition: all .2s; }
+    #ar-hud button:hover:not(:disabled) { border-color: var(--accent); color: #fff; box-shadow: 0 0 10px rgba(53,195,214,.35); }
+    #ar-hud button:disabled { opacity: .45; cursor: not-allowed; }
+    #ar-hud button.exit { border-color: rgba(255,140,120,.5); color: #ffc9bd; }
+
+    #subtitle { position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%); z-index: 40;
+      max-width: min(760px, 86vw); text-align: center; font-size: 15px; line-height: 1.7; color: #eafcff;
+      background: rgba(5,20,26,.88); border: 1px solid var(--border); border-radius: 14px; padding: 12px 22px;
+      display: none; backdrop-filter: blur(8px); box-shadow: 0 4px 30px rgba(0,0,0,.5); }
+    #subtitle.show { display: block; }
+    #subtitle b { color: var(--accent2); }
+
+    /* ---------- 聚焦信息面板 ---------- */
+    #focus-panel { position: fixed; right: 20px; top: 76px; z-index: 40; width: 320px; max-height: 62vh;
+      overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; display: none; backdrop-filter: blur(10px); box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+    #focus-panel.show { display: block; }
+    #focus-panel h3 { margin: 0 0 4px; font-size: 17px; color: var(--accent2); }
+    #focus-panel .tags { margin: 8px 0 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+    #focus-panel .tags span { font-size: 11px; padding: 2px 9px; border-radius: 999px;
+      background: rgba(53,195,214,.15); border: 1px solid var(--border); color: #bfeef5; }
+    #focus-panel p { margin: 8px 0; font-size: 13.5px; line-height: 1.85; color: #cfe6ea; }
+    #focus-panel .close { margin-top: 12px; width: 100%; padding: 8px; border-radius: 8px; cursor: pointer;
+      background: rgba(53,195,214,.15); border: 1px solid var(--border); color: var(--accent2); font-size: 13px; }
+
+    /* ---------- 弹窗 ---------- */
+    #modal-root { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+      background: rgba(2,8,12,.7); backdrop-filter: blur(4px); }
+    #modal-root.show { display: flex; }
+    #modal { width: min(860px, 92vw); max-height: 88vh; overflow-y: auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px 26px; position: relative;
+      box-shadow: 0 10px 60px rgba(0,0,0,.6); }
+    #modal::-webkit-scrollbar, #focus-panel::-webkit-scrollbar { width: 6px; }
+    #modal::-webkit-scrollbar-thumb, #focus-panel::-webkit-scrollbar-thumb { background: rgba(103,232,249,.3); border-radius: 3px; }
+    #modal h2 { margin: 0 30px 14px 0; font-size: 19px; color: var(--accent2); }
+    #modal .close-btn { position: absolute; top: 14px; right: 16px; width: 30px; height: 30px; border-radius: 50%;
+      background: rgba(255,255,255,.08); border: 1px solid var(--border); color: var(--text); font-size: 15px;
+      cursor: pointer; line-height: 1; }
+    #modal .close-btn:hover { background: rgba(255,255,255,.18); }
+    #modal p { font-size: 14px; line-height: 1.95; color: #d5eaee; margin: 10px 0; }
+    #modal p b { color: var(--accent2); }
+    #modal .cite { font-size: 12px; color: var(--muted); border-left: 3px solid var(--border); padding: 4px 10px;
+      margin: 10px 0; background: rgba(255,255,255,.04); line-height: 1.7; }
+    .figure { margin: 14px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #04141b; }
+    .figure .img { width: 100%; display: block; }
+    .figure .cap { font-size: 12px; color: var(--muted); padding: 8px 12px; line-height: 1.7;
+      border-top: 1px solid rgba(103,232,249,.15); }
+    .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .gallery .figure { margin: 0; }
+    #modal video { width: 100%; border-radius: 10px; background: #000; margin: 10px 0; }
+    .ar-wrap { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+    .ar-wrap canvas { border-radius: 12px; background: radial-gradient(circle at 50% 40%, #12303a, #050f14);
+      cursor: grab; touch-action: none; }
+    .ar-wrap canvas:active { cursor: grabbing; }
+    .ar-side { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; }
+    .ar-side .tip { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .expand-btn { margin-top: auto; align-self: flex-start; background: rgba(53,195,214,.12); border: 1px solid var(--border);
+      color: var(--accent2); font-size: 13px; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+    .expand-btn:hover { background: rgba(53,195,214,.25); }
+    .more-section { display: none; margin-top: 12px; }
+    .more-section.show { display: block; }
+
+    /* ---------- 调试 ---------- */
+    #debug { position: fixed; left: 14px; bottom: 14px; z-index: 50; font: 12px/1.6 monospace; color: #7fe090;
+      background: rgba(0,20,8,.8); border: 1px solid rgba(127,224,144,.4); border-radius: 8px; padding: 8px 12px; display: none; }
+    #debug.show { display: block; }
+
+    @media (max-width: 720px) {
+      #topbar { flex-wrap: wrap; } .brand { display: none; }
+      #focus-panel { width: min(320px, 88vw); }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hotspot-layer"></div>
+
+  <header id="topbar">
+    <div class="brand">HPV 与免疫 · VR 生物教学</div>
+    <nav id="tabs"></nav>
+  </header>
+
+  <div id="hint">拖拽浏览全景 · 滚轮缩放 · 点击发光热点查看内容</div>
+
+  <div id="subtitle"></div>
+
+  <div id="ar-hud">
+    <button data-cmd="demo1">抗原呈递演示</button>
+    <button data-cmd="demo2">抗体结合演示</button>
+    <button data-cmd="labels">隐藏名称</button>
+    <button data-cmd="reset">重置场景</button>
+    <button data-cmd="exit" class="exit">返回全景</button>
+  </div>
+
+  <aside id="focus-panel"></aside>
+
+  <div id="modal-root"><div id="modal"></div></div>
+  <div id="debug"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
