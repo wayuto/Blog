@@ -2,6 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // 兼容无末尾斜杠访问(如 /VRBio):按目录解析相对资源路径
+    document.write('<base href="' + (location.pathname.endsWith("/") ? location.pathname : location.pathname + "/") + '">');
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HPV 与免疫 · VR 生物教学</title>
   <style>
